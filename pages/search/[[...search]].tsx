@@ -12,13 +12,15 @@ import styles from "~/lib/styles";
 import { SearchIndexArticle, SearchResultItem, buildSearchSuggestions, getLatestIssueArticles, toSearchResultArticle } from "~/lib/search";
 import { loadSearchIndex, warmSearchIndex } from "~/lib/search-client";
 
+import { canonicalAuthorName, creditContainsAuthor } from "~/lib/author-credits";
+
 const PHOTO_KEYWORDS = ["photo", "image", "graphic"];
 
 const getPhotoLabelForSearch = (article: article, searchTerm: string): "IMAGE" | undefined => {
-	const normalized = searchTerm.trim().toLowerCase();
+	const normalized = canonicalAuthorName(searchTerm).trim().toLowerCase();
 	if (!normalized) return undefined;
 
-	const listed = Array.isArray(article.authors) && article.authors.some(name => name?.trim().toLowerCase() === normalized);
+	const listed = Array.isArray(article.authors) && article.authors.some(name => canonicalAuthorName(name).trim().toLowerCase() === normalized);
 	if (listed) return undefined;
 
 	const info = article.contentInfo;
@@ -26,7 +28,7 @@ const getPhotoLabelForSearch = (article: article, searchTerm: string): "IMAGE" |
 
 	const isPhotoCredit = info.split(/\r?\n/).some(line => {
 		const lower = line.toLowerCase();
-		return lower.includes(normalized) && PHOTO_KEYWORDS.some(keyword => lower.includes(keyword));
+		return creditContainsAuthor(lower, normalized) && PHOTO_KEYWORDS.some(keyword => lower.includes(keyword));
 	});
 
 	return isPhotoCredit ? "IMAGE" : undefined;

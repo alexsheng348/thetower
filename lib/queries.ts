@@ -10,6 +10,7 @@ import path from "path";
 import sharp from "sharp";
 import { SearchResultItem, toCrosswordResultItem } from "./search";
 import { buildStorageUploadKey, SUPABASE_URL } from "./storage";
+import { authorAliases, authorMatchesQuery } from "./author-credits";
 
 export type MultimediaItem = Omit<multimedia, "id"> & { id: number };
 export type CrosswordCreditItem = { id: number; title: string; author: string; date: string };
@@ -587,7 +588,7 @@ export async function getArticlesBySearch(query: string | string[]) {
 		select: { id: true, authors: true },
 	});
 	const authorIdsScan = scanRows
-		.filter(r => Array.isArray(r.authors) && r.authors.some(name => (name || "").toLowerCase().includes(qLower)))
+		.filter(r => Array.isArray(r.authors) && r.authors.some(name => authorMatchesQuery(name || "", qLower)))
 		.map(r => r.id);
 
 	const authorIds = Array.from(new Set([...authorIdsDirect, ...authorIdsScan]));
@@ -623,9 +624,13 @@ export async function getArticlesBySearch(query: string | string[]) {
 	const uppered = safeQuery.toUpperCase();
 
 	// Push distinct variants to OR conditions
-	const authorHasVariants = Array.from(new Set([safeQuery, titleCase, lowered, uppered])).filter(Boolean) as string[];
+	const authorHasVariants = Array.from(new Set([...authorAliases(safeQuery), safeQuery, titleCase, lowered, uppered])).filter(Boolean) as string[];
 	for (const variant of authorHasVariants) {
 		orConditions.push({ authors: { has: variant } });
+	}
+
+	for (const alias of authorAliases(safeQuery)) {
+		if (alias !== safeQuery) orConditions.push({ contentInfo: { contains: alias, mode: "insensitive" } });
 	}
 
 	if (authorIds.length) {
@@ -634,6 +639,7 @@ export async function getArticlesBySearch(query: string | string[]) {
 
 	return await prisma.article.findMany({
 		where: {
+			published: true,
 			OR: orConditions,
 		},
 		orderBy: {
@@ -731,7 +737,7 @@ export async function getArticlesByAuthor(author: string) {
 			where: {
 				published: true,
 				authors: {
-					has: decoded,
+					hasSome: authorAliases(decoded),
 				},
 			},
 			select: { id: true },
@@ -740,15 +746,13 @@ export async function getArticlesByAuthor(author: string) {
 		const photoCreditRows = await db.article.findMany({
 			where: {
 				published: true,
-				contentInfo: {
-					not: null,
-					contains: decoded,
-					mode: "insensitive",
-				},
-				OR: [
-					{ contentInfo: { contains: "Photo:", mode: "insensitive" } },
-					{ contentInfo: { contains: "Image:", mode: "insensitive" } },
-					{ contentInfo: { contains: "Graphic:", mode: "insensitive" } },
+				AND: [
+					{ OR: authorAliases(decoded).map(alias => ({ contentInfo: { contains: alias, mode: "insensitive" } })) },
+					{ OR: [
+						{ contentInfo: { contains: "Photo:", mode: "insensitive" } },
+						{ contentInfo: { contains: "Image:", mode: "insensitive" } },
+						{ contentInfo: { contains: "Graphic:", mode: "insensitive" } },
+					] },
 				],
 			},
 			select: { id: true },
@@ -773,7 +777,7 @@ export async function getCrosswordsByAuthor(author: string) {
 	return withQueryFallback("getCrosswordsByAuthor", [] as CrosswordCreditItem[], async db => {
 		const rows = await db.crossword.findMany({
 			where: {
-				author: decoded,
+				author: { in: authorAliases(decoded) },
 			},
 			orderBy: [{ date: "desc" }],
 			select: {
@@ -807,12 +811,9 @@ export async function getCrosswordsBySearch(query: string): Promise<SearchResult
 							mode: "insensitive",
 						},
 					},
-					{
-						author: {
-							contains: safeQuery,
-							mode: "insensitive",
-						},
-					},
+					...authorAliases(safeQuery).map(alias => ({
+						author: { contains: alias, mode: "insensitive" as const },
+					})),
 				],
 			},
 			orderBy: [{ date: "desc" }],

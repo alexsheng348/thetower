@@ -1,5 +1,6 @@
 /** @format */
 
+import { authorMatchesQuery, canonicalAuthorName, canonicalAuthorNames } from "./author-credits";
 import type { article } from "@prisma/client";
 import type { PreviewArticle } from "~/components/preview.client";
 
@@ -56,7 +57,7 @@ export function buildSearchIndexArticle(article: SearchIndexArticle): SearchInde
 		title: article.title,
 		category: article.category,
 		subcategory: article.subcategory,
-		authors: article.authors,
+		authors: canonicalAuthorNames(article.authors),
 		month: article.month,
 		year: article.year,
 		img: article.img,
@@ -73,7 +74,7 @@ function extractPhotoNames(contentInfo: string | null, query: string) {
 		.split(/\r?\n/)
 		.filter(line => {
 			const lower = line.toLowerCase();
-			return lower.includes(query) && PHOTO_KEYWORDS.some(keyword => lower.includes(keyword)) && line.includes(":");
+			return (lower.includes(query) || authorMatchesQuery(line.split(":")[1]?.trim() || "", query)) && PHOTO_KEYWORDS.some(keyword => lower.includes(keyword)) && line.includes(":");
 		})
 		.map(line => line.split(":")[1]?.trim())
 		.filter((name): name is string => Boolean(name));
@@ -89,16 +90,16 @@ export function buildSearchSuggestions(index: SearchIndexArticle[], query: strin
 
 	for (const item of index) {
 		for (const author of item.authors) {
-			if (normalizeSearchText(author).includes(normalized)) authors.add(author);
+			if (authorMatchesQuery(author, normalized)) authors.add(canonicalAuthorName(author));
 		}
 
 		for (const name of extractPhotoNames(item.contentInfo, normalized)) {
-			photographers.add(name);
+			photographers.add(canonicalAuthorName(name));
 		}
 
 		const matches =
 			normalizeSearchText(item.title).includes(normalized) ||
-			item.authors.some(author => normalizeSearchText(author).includes(normalized)) ||
+			item.authors.some(author => authorMatchesQuery(author, normalized)) ||
 			normalizeSearchText(item.contentInfo).includes(normalized);
 		if (matches) {
 			if (item.searchType === "crossword" && item.crosswordId) {
@@ -175,7 +176,7 @@ export function toCrosswordResultItem(item: { id: number; title: string; author:
 		published: true,
 		category: "crossword",
 		subcategory: "",
-		authors: [item.author],
+		authors: [canonicalAuthorName(item.author)],
 		month: date.getMonth() + 1,
 		year: date.getFullYear(),
 		img: "/assets/crossword.png",

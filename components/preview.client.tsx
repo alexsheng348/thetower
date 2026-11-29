@@ -1,4 +1,5 @@
 /** @format */
+import { canonicalAuthorNames } from "~/lib/author-credits";
 
 import { article } from "@prisma/client";
 import Link from "next/link";
@@ -444,11 +445,11 @@ export default function ArticlePreview({
 					</section>
 
 					<section className="authors">
-						{article.authors?.map((author, index) => (
+						{canonicalAuthorNames(article.authors ?? []).map((author, index) => (
 							<Fragment key={index}>
 								{" "}
 								<CreditLink author={author} />
-								{index < article.authors.length - 1 && <span style={{ marginLeft: "5px", marginRight: "5px" }}> • </span>}
+								{index < canonicalAuthorNames(article.authors).length - 1 && <span style={{ marginLeft: "5px", marginRight: "5px" }}> • </span>}
 							</Fragment>
 						))}
 					</section>

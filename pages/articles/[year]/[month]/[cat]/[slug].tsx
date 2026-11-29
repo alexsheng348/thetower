@@ -1,4 +1,5 @@
 /** @format */
+import { canonicalAuthorNames } from "~/lib/author-credits";
 /* eslint-disable @next/next/no-img-element */
 
 import Head from "next/head";
@@ -98,10 +99,10 @@ export function ArticleContent({ article }: ArticleContentProps) {
 				<span className={articleStyles["date"]}>{displayDate(article.year, article.month)}</span>
 				{article.authors.length > 0 && (
 					<section className={articleStyles["authors"]}>
-						{article.authors.map((author, index) => (
+						{canonicalAuthorNames(article.authors).map((author, index) => (
 							<span key={index}>
 								<CreditLink author={author} />
-								{index < article.authors.length - 1 && <span style={{ margin: "0 5px" }}>•</span>}
+								{index < canonicalAuthorNames(article.authors).length - 1 && <span style={{ margin: "0 5px" }}>•</span>}
 							</span>
 						))}
 					</section>

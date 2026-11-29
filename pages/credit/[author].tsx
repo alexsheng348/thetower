@@ -10,17 +10,19 @@ import { CrosswordCreditItem, getArticlesByAuthor, getCrosswordsByAuthor } from 
 import { toCrosswordResultItem } from "~/lib/search";
 import { displayDate, expandCategorySlug } from "~/lib/utils";
 
+import { canonicalAuthorName, creditContainsAuthor } from "~/lib/author-credits";
+
 const PHOTO_KEYWORDS = ["photo", "image", "graphic"];
 
 function getPhotoLabel(article: article, normalizedAuthor: string): "IMAGE" | undefined {
 	if (!normalizedAuthor) return undefined;
-	const isListedAuthor = Array.isArray(article.authors) && article.authors.some(name => name?.trim().toLowerCase() === normalizedAuthor);
+	const isListedAuthor = Array.isArray(article.authors) && article.authors.some(name => canonicalAuthorName(name).trim().toLowerCase() === normalizedAuthor);
 	if (isListedAuthor) return undefined;
 	const info = article.contentInfo;
 	if (!info) return undefined;
 	const isPhotoCredit = info.split(/\r?\n/).some(line => {
 		const lower = line.toLowerCase();
-		return lower.includes(normalizedAuthor) && PHOTO_KEYWORDS.some(keyword => lower.includes(keyword));
+		return creditContainsAuthor(lower, normalizedAuthor) && PHOTO_KEYWORDS.some(keyword => lower.includes(keyword));
 	});
 	return isPhotoCredit ? "IMAGE" : undefined;
 }
@@ -43,7 +45,11 @@ export const getStaticPaths: GetStaticPaths<Params> = async () => ({
 export const getStaticProps: GetStaticProps<Props, Params> = async ({ params }) => {
 	if (!params) return { notFound: true };
 
-	const author = decodeURI(params.author);
+	const requestedAuthor = decodeURI(params.author);
+	const author = canonicalAuthorName(requestedAuthor);
+	if (author !== requestedAuthor) {
+		return { redirect: { destination: `/credit/${encodeURIComponent(author)}`, permanent: false } };
+	}
 	const [articles, crosswords] = await Promise.all([getArticlesByAuthor(author), getCrosswordsByAuthor(author)]);
 
 	return {

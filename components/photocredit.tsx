@@ -1,6 +1,7 @@
 /** @format */
 
 import { useMemo } from "react";
+import { canonicalAuthorNames } from "~/lib/author-credits";
 import styles from "~/lib/styles";
 
 interface Props {
@@ -39,7 +40,7 @@ export default function PhotoCredit({ contentInfo }: Props) {
 					names.push(secondName);
 				}
 
-				const links = names
+				const links = canonicalAuthorNames(names)
 					.map(name => `<a href="/credit/${encodeURIComponent(name)}" class="photoLink">${escapeHTML(name)}</a>`)
 					.join(" and ");
 
